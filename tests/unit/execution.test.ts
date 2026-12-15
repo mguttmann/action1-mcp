@@ -1006,3 +1006,126 @@ describe("raw upstream bodies in error texts", () => {
     }
   });
 });
+
+// ----- deploy_package / deploy_update: version ID instead of version ---
+
+// A repository package version has `id` "<version>_<13-digit ms
+// timestamp>" and `version` "<version>". Action1 accepts the id in
+// `packages` without an error, but the agent then fails to download
+// the installer; the tools must refuse it before the guard and before
+// any upstream call, also in a dry_run preview.
+describe("deploy tools reject a repository version ID", () => {
+  const VERSION_ID = "1.7_1797267560685";
+  const cases = [
+    {
+      tool: "action1_deploy_package",
+      args: {
+        endpoint_id: ENDPOINT_UUID,
+        params: {
+          display_summary: "Example App 1.7",
+          packages: [{ Example_App_1690000000000: VERSION_ID }],
+          reboot_options: { auto_reboot: "no" },
+        },
+      },
+      template: "deploy_package",
+    },
+    {
+      tool: "action1_deploy_update",
+      args: {
+        endpoint_id: ENDPOINT_UUID,
+        updates: [{ package_id: "Example_App_1690000000000", version: VERSION_ID }],
+      },
+      template: "deploy_update",
+    },
+  ];
+
+  for (const c of cases) {
+    it(`${c.tool} refuses the version ID in a dry_run preview`, async () => {
+      const stub = buildFetchStub([]);
+      vi.stubGlobal("fetch", stub);
+      const result = await CLIENT.callTool({
+        name: c.tool,
+        arguments: { ...c.args, dry_run: true },
+      });
+      expect(result.isError).toBe(true);
+      const text = (result.content as { text: string }[])[0]!.text;
+      expect(text).toMatch(/software repository version ID/);
+      expect(text).toContain(`${c.template} expects the version string`);
+      expect(text).toContain('Did you mean "1.7"?');
+      expect(nonTokenCallCount(stub)).toBe(0);
+    });
+
+    it(`${c.tool} refuses the version ID before executing, with execution allowed`, async () => {
+      process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
+      resetConfigCache();
+      try {
+        const stub = buildFetchStub([
+          { match: (u) => u.includes("/policies/instances/"), body: { id: "inst-1" } },
+        ]);
+        vi.stubGlobal("fetch", stub);
+        const result = await CLIENT.callTool({
+          name: c.tool,
+          arguments: { ...c.args, dry_run: false, confirm: "YES" },
+        });
+        expect(result.isError).toBe(true);
+        expect(nonTokenCallCount(stub)).toBe(0);
+      } finally {
+        delete process.env.ACTION1_ALLOW_DESTRUCTIVE;
+        resetConfigCache();
+      }
+    });
+  }
+
+  it("action1_deploy_package previews the version string unchanged", async () => {
+    vi.stubGlobal("fetch", buildFetchStub([]));
+    const params = {
+      display_summary: "Example App 1.7",
+      packages: [{ Example_App_1690000000000: "1.7" }],
+      reboot_options: { auto_reboot: "no" },
+    };
+    const result = await CLIENT.callTool({
+      name: "action1_deploy_package",
+      arguments: { endpoint_id: ENDPOINT_UUID, params, dry_run: true },
+    });
+    expect(result.isError).toBeFalsy();
+    const sc = result.structuredContent as {
+      would_send: { body: { actions: { params: unknown }[] } };
+    };
+    expect(sc.would_send.body.actions[0]!.params).toEqual(params);
+  });
+
+  it("action1_execute_and_wait in template mode refuses the version ID without an upstream call", async () => {
+    const stub = buildFetchStub([]);
+    vi.stubGlobal("fetch", stub);
+    const result = await CLIENT.callTool({
+      name: "action1_execute_and_wait",
+      arguments: {
+        endpoint_id: ENDPOINT_UUID,
+        mode: "template",
+        template_id: "deploy_package",
+        params: { packages: [{ Example_App_1690000000000: VERSION_ID }] },
+        dry_run: true,
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.content as { text: string }[])[0]!.text).toContain('Did you mean "1.7"?');
+    expect(nonTokenCallCount(stub)).toBe(0);
+  });
+
+  it("descriptions document the version string, not the version id", async () => {
+    const { tools } = await CLIENT.listTools();
+    const pkg = tools.find((t) => t.name === "action1_deploy_package")!;
+    expect(pkg.description).toContain('packages: [{"<package_id>": "<version string>"}]');
+    expect(pkg.description).toContain("action1_get_software_repository_package");
+    expect(pkg.description).toMatch(/`version`, not its `id`/);
+    expect(pkg.description).not.toMatch(/action1_get_action_template/);
+    const paramsDesc = (pkg.inputSchema.properties!.params as { description: string }).description;
+    expect(paramsDesc).toMatch(/version string/);
+    const upd = tools.find((t) => t.name === "action1_deploy_update")!;
+    const updates = upd.inputSchema.properties!.updates as {
+      items: { properties: { version: { description: string } } };
+    };
+    expect(updates.items.properties.version.description).toMatch(/version string/i);
+    expect(updates.items.properties.version.description).toMatch(/not its `id`/);
+  });
+});

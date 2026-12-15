@@ -7195,7 +7195,7 @@ function register_packages_all_packageId_versions_versionId_upload_post(
     {
       title: "Initialize package file upload",
       description:
-        "Not supported by this server (see error text). Initialize package file upload. Initializes package file upload. The client starts by sending the initial upload request. Perm: manage_software_repository.",
+        "action1_init_software_upload is not supported by this MCP server: the Action1 endpoint needs the request header(s) X-Upload-Content-Type, X-Upload-Content-Length, which this server does not send. Instead, upload the installer file in the Action1 console (Software Repository, open the package, then the version), then deploy it with action1_deploy_package. Initialize package file upload. Initializes package file upload. The client starts by sending the initial upload request. Perm: manage_software_repository.",
       inputSchema: z.object({
         org_id: z.string().min(1).optional().describe("Org UUID."),
         package_id: z.string().describe("Provide a specific package ID."),
@@ -7223,7 +7223,7 @@ function register_packages_all_packageId_versions_versionId_upload_post(
     () =>
       Promise.resolve(
         errorResult(
-          "action1_init_software_upload is not supported by this MCP server: the Action1 endpoint needs the request header(s) X-Upload-Content-Type, X-Upload-Content-Length, which this server does not send. Use the Action1 console for this step.",
+          "action1_init_software_upload is not supported by this MCP server: the Action1 endpoint needs the request header(s) X-Upload-Content-Type, X-Upload-Content-Length, which this server does not send. Instead, upload the installer file in the Action1 console (Software Repository, open the package, then the version), then deploy it with action1_deploy_package.",
         ),
       ),
   );
@@ -7238,7 +7238,7 @@ function register_packages_all_packageId_versions_versionId_upload_put(
     {
       title: "Upload package file chunks",
       description:
-        "Not supported by this server (see error text). Upload package file chunks. Uploads package file chunks. Perm: manage_software_repository.",
+        "action1_upload_software_chunk is not supported by this MCP server: the Action1 endpoint needs a request body of type application/octet-stream and the request header(s) Content-Range, Content-Length, which this server does not send. Instead, upload the installer file in the Action1 console (Software Repository, open the package, then the version), then deploy it with action1_deploy_package. Upload package file chunks. Uploads package file chunks. Perm: manage_software_repository.",
       inputSchema: z.object({
         org_id: z.string().min(1).optional().describe("Org UUID."),
         package_id: z.string().describe("Provide a specific package ID."),
@@ -7267,7 +7267,7 @@ function register_packages_all_packageId_versions_versionId_upload_put(
     () =>
       Promise.resolve(
         errorResult(
-          "action1_upload_software_chunk is not supported by this MCP server: the Action1 endpoint needs a request body of type application/octet-stream and the request header(s) Content-Range, Content-Length, which this server does not send. Use the Action1 console for this step.",
+          "action1_upload_software_chunk is not supported by this MCP server: the Action1 endpoint needs a request body of type application/octet-stream and the request header(s) Content-Range, Content-Length, which this server does not send. Instead, upload the installer file in the Action1 console (Software Repository, open the package, then the version), then deploy it with action1_deploy_package.",
         ),
       ),
   );

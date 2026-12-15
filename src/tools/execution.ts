@@ -66,7 +66,7 @@ export function registerExecutionTools(server: McpServer, client: Action1Client)
             version: z
               .string()
               .describe(
-                "Version to deploy, as listed by the missing-update or vulnerability tools (repository packages list 'Latest'). Passed through unchanged; see docs/GOTCHAS.md.",
+                'Version string to deploy, as listed by the missing-update or vulnerability tools (repository packages list \'Latest\'). For a software repository package use the version\'s `version` (e.g. "1.7"), not its `id` ("1.7_1797267560685"); an id is refused. Passed through unchanged; see docs/GOTCHAS.md.',
               ),
           }),
         )
@@ -89,11 +89,15 @@ export function registerExecutionTools(server: McpServer, client: Action1Client)
     name: "action1_deploy_package",
     title: "Deploy a software package",
     description:
-      "Deploy software via the deploy_package template. Use action1_get_action_template for the params schema.",
+      'Deploy software repository packages via the deploy_package template. params: packages: [{"<package_id>": "<version string>"}] (e.g. [{"<package_id>": "1.7"}]), display_summary (console text) and reboot_options: {auto_reboot: "no"} or {auto_reboot: "yes"} (with "yes" also show_message "yes"/"no", message_text, timeout in minutes); the spec marks all three required. Get the package id and versions from action1_get_software_repository_package with fields=versions and use the version\'s `version`, not its `id` ("1.7_1797267560685"): Action1 accepts an id but the install fails later, so this tool refuses it.',
     templateId: "deploy_package",
     actionName: "Deploy Package",
     shape: {
-      params: z.record(z.string(), z.unknown()).describe("Template params for deploy_package."),
+      params: z
+        .record(z.string(), z.unknown())
+        .describe(
+          'deploy_package params, e.g. {"display_summary": "App 1.7", "packages": [{"<package_id>": "1.7"}], "reboot_options": {"auto_reboot": "no"}}. Each packages value is the version string, not the version id.',
+        ),
     },
     params: (args) => args.params,
   });

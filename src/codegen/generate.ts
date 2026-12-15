@@ -303,12 +303,15 @@ export function classifyOperation(
  * Why the generated runtime cannot perform this operation, or null. The
  * runtime sends JSON bodies only and no custom request headers, so a
  * non-JSON request body or a required header parameter would produce a
- * request Action1 rejects (or misreads).
+ * request Action1 rejects (or misreads). The text ends with what to do
+ * instead; for the software repository upload that is the console
+ * upload followed by action1_deploy_package.
  */
 export function unsupportedReason(
   toolName: string,
   bodyContentTypes: string[],
   requiredHeaders: string[],
+  path = "",
 ): string | null {
   const nonJson = bodyContentTypes.filter((ct) => !/^application\/json\b/i.test(ct));
   const problems: string[] = [];
@@ -323,7 +326,10 @@ export function unsupportedReason(
     toolName +
     " is not supported by this MCP server: the Action1 endpoint needs " +
     problems.join(" and ") +
-    ", which this server does not send. Use the Action1 console for this step."
+    ", which this server does not send. " +
+    (/^\/software-repository\/.*\/versions\/\{[^}]+\}\/upload$/.test(path)
+      ? "Instead, upload the installer file in the Action1 console (Software Repository, open the package, then the version), then deploy it with action1_deploy_package."
+      : "Use the Action1 console for this step.")
   );
 }
 
@@ -757,7 +763,7 @@ function describe(spec: OpenApiSpec): { ops: OpDescriptor[]; skipped: SkippedOp[
       // An empty JSON body ({"type": "null"} in the spec) carries nothing.
       if (bodyZod === "z.null()") bodyZod = "z.unknown()";
     }
-    const unsupported = unsupportedReason(toolName, bodyContentTypes, requiredHeaders);
+    const unsupported = unsupportedReason(toolName, bodyContentTypes, requiredHeaders, path);
 
     const rawHasPagination =
       queryParams.some((p) => p.name === "limit") && queryParams.some((p) => p.name === "from");
@@ -809,9 +815,9 @@ function describe(spec: OpenApiSpec): { ops: OpDescriptor[]; skipped: SkippedOp[
       op.operationId!,
     );
     const permissions = built.permissions;
-    const description = unsupported
-      ? "Not supported by this server (see error text). " + built.description
-      : built.description;
+    // An unsupported tool leads with the full refusal text, so the agent
+    // sees the reason and the console path before it calls the tool.
+    const description = unsupported ? unsupported + " " + built.description : built.description;
 
     out.push({
       name: toolName,

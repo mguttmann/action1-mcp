@@ -107,6 +107,21 @@ describe("unsupportedReason", () => {
     expect(r).toMatch(/Content-Range/);
   });
 
+  it("points software uploads to the console and action1_deploy_package", () => {
+    const r = unsupportedReason(
+      "t",
+      [],
+      ["X-Upload-Content-Type"],
+      "/software-repository/{orgId}/{packageId}/versions/{versionId}/upload",
+    );
+    expect(r).toMatch(/^t is not supported by this MCP server: /);
+    expect(r).toMatch(/Action1 console \(Software Repository/);
+    expect(r).toMatch(/action1_deploy_package/);
+    expect(unsupportedReason("t", [], ["X-Other"], "/other/{orgId}")).toMatch(
+      /Use the Action1 console for this step\.$/,
+    );
+  });
+
   it("accepts JSON bodies without headers", () => {
     expect(unsupportedReason("t", ["application/json"], [])).toBeNull();
     expect(unsupportedReason("t", [], [])).toBeNull();

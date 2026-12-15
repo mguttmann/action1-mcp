@@ -8,6 +8,40 @@ first in each release.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-15
+
+Bug fix release for software deployment. No change to tool names, input
+properties or settings.
+
+### Fixed
+
+- **deploy_package and deploy_update reject a version ID with a hint.**
+  A `packages` value such as `1.7_1797267560685` (a software repository
+  version `id`: the version string, `_` and a 13-digit timestamp) was
+  accepted by Action1, but the agent then failed after several minutes
+  with "Failed to download the installation package". The templates
+  expect the version string (`1.7`). `action1_deploy_package`,
+  `action1_deploy_update`, `action1_execute_and_wait` in template mode
+  and the generated automation instance and schedule tools now refuse
+  such a value before the guard and before any upstream call (also in a
+  dry-run preview) and name the likely version string
+  (`Did you mean "1.7"?`). The value is not translated silently.
+- **deploy_package description documents the params shape.** The tool
+  and its `params` field describe `packages: [{"<package_id>": "<version
+  string>"}]`, `display_summary` and `reboot_options.auto_reboot`, and
+  where to get package id and version
+  (`action1_get_software_repository_package` with `fields=versions`, the
+  version's `version`, not its `id`). The pointer to
+  `action1_get_action_template`, which returns no params schema for
+  deploy_package, is gone. `action1_deploy_update`'s `version` field
+  carries the same hint.
+- **Upload tools explain the console path.** The descriptions of
+  `action1_init_software_upload` and `action1_upload_software_chunk` now
+  lead with the full reason they are not supported (request headers and
+  a binary body this server does not send) and what to do instead:
+  upload the installer in the Action1 console (Software Repository,
+  package, version), then deploy it with `action1_deploy_package`.
+
 ## [0.6.2] - 2026-10-27
 
 Release-pipeline fix. No change to tools, settings or behaviour.
@@ -542,7 +576,8 @@ those versions built up:
 - graceful shutdown, `Retry-After` and token-lifetime clamps, and the
   `ACTION1_LAST_SEEN_STALE_MINUTES` and `TRUST_PROXY` settings.
 
-[Unreleased]: https://github.com/mguttmann/action1-mcp/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/mguttmann/action1-mcp/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/mguttmann/action1-mcp/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/mguttmann/action1-mcp/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/mguttmann/action1-mcp/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/mguttmann/action1-mcp/compare/v0.5.0...v0.6.0

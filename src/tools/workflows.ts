@@ -18,6 +18,7 @@ import { log } from "../utils/logger.js";
 import { filterEndpointResultDetails } from "../utils/filterOutput.js";
 import { sleep } from "../utils/sleep.js";
 import { DEFAULT_POLL_INTERVAL_MS } from "../constants.js";
+import { packageVersionIdError } from "../payloads/deployPackages.js";
 import { buildSimplePolicyPayload } from "../payloads/policyInstance.js";
 import { detectPlatform, type Platform } from "../utils/osDetect.js";
 import {
@@ -173,6 +174,11 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
         if (args.mode === "template" && !args.template_id) {
           return errorResult("template_id is required when mode = 'template'.");
         }
+        // Before the endpoint probe below: no upstream call for a deploy
+        // action that names a repository version ID.
+        const invalidPackages =
+          args.mode === "template" ? packageVersionIdError(args.template_id!, args.params) : null;
+        if (invalidPackages) return errorResult(invalidPackages);
 
         // Script mode needs the endpoint OS for the payload, so the
         // endpoint lookup (and the connectivity check) runs before the

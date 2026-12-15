@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { Action1Client } from "../client/action1Client.js";
 import { fetchEndpointInfo } from "../client/endpointInfo.js";
 import type { AppConfig } from "../config.js";
+import { actionsPackageVersionIdError } from "../payloads/deployPackages.js";
 import { buildMacOsBashPayload } from "../payloads/macOsBash.js";
 import type { TargetType } from "../payloads/shared.js";
 import { buildWindowsPowerShellPayload } from "../payloads/windowsPowerShell.js";
@@ -222,14 +223,19 @@ export interface StartActionSpec extends StartRequest {
 }
 
 /**
- * Guard, then POST the action with `retry: false` (a retry after a lost
- * response could start the action twice), then return the instance id.
+ * Check the payload, guard, then POST the action with `retry: false` (a
+ * retry after a lost response could start the action twice), then return
+ * the instance id. A deploy action with a repository version ID instead
+ * of a version string is refused before the guard, so a dry_run preview
+ * reports it too.
  */
 export async function startAction(
   client: Action1Client,
   args: DestructiveGuardInput & { response_format?: "json" | "markdown" | undefined },
   spec: StartActionSpec,
 ): Promise<CallToolResult> {
+  const invalid = actionsPackageVersionIdError(spec.payload);
+  if (invalid) return errorResult(invalid);
   return runDestructive(
     args,
     { toolName: spec.toolName, preview: { method: "POST", path: spec.path, body: spec.payload } },

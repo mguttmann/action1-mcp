@@ -16,8 +16,9 @@ handle are in [`GOTCHAS.md`](GOTCHAS.md).
 - **Package uploads.** `action1_init_software_upload` and
   `action1_upload_software_chunk` are registered but return an
   explanatory error: Action1's upload needs request headers and a binary
-  body that this server does not send. Upload packages in the Action1
-  console.
+  body that this server does not send. Upload the installer in the
+  Action1 console (Software Repository, package, version), then deploy
+  it with `action1_deploy_package`.
 - **Scripts on Linux.** The curated script tools (`action1_run_script`,
   `action1_execute_and_wait` in `script` mode) support Windows PowerShell
   and macOS Bash and refuse other platforms. Action templates and the

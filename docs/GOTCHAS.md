@@ -93,3 +93,24 @@ carry `available_updates[].version: "Latest"` for Windows updates, which
 `action1_cve_remediation_plan` hands on as a candidate. Whether a deploy
 with `Latest` (or with an empty string) succeeds has not been tried: it
 needs a real deploy against a test endpoint.
+
+## Version ID vs version string
+
+A software repository package version has two similar values:
+`action1_get_software_repository_package` with `fields: "versions"`
+returns each version with an `id` such as `1.7_1797267560685` (the
+version string, `_` and a 13-digit millisecond timestamp) and a
+`version` such as `1.7`. The `packages` maps of the `deploy_package` and
+`deploy_update` templates take the `version`: `[{ "<package_id>": "1.7" }]`,
+as in the spec examples and in automations created in the console.
+
+With the `id` instead, Action1 accepts the request without an error, but
+the agent gets no installer and the action fails minutes later with
+"Failed to download the installation package". The server therefore
+refuses any `packages` value of the form `<text>_<13 digits>` before the
+guard and before any upstream call, also in a dry-run preview, and names
+the likely version string ("Did you mean "1.7"?"). It does not translate
+the value itself. The check covers `action1_deploy_package`,
+`action1_deploy_update`, `action1_execute_and_wait` in template mode and
+the `actions` of generated automation instance and schedule tools.
+

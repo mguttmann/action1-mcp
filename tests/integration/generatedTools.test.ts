@@ -491,3 +491,94 @@ describe("generated read tools validate against their advertised outputSchema", 
     expect(Object.keys(props)).toContain("id");
   });
 });
+
+describe("generated automation tools reject a repository version ID in deploy actions", () => {
+  const deployAction = (version: string): Json => ({
+    name: "Deploy Software",
+    template_id: "deploy_package",
+    params: {
+      display_summary: "Example App",
+      packages: [{ Example_App_1690000000000: version }],
+      reboot_options: { auto_reboot: "no" },
+    },
+  });
+  const body = (version: string): Json => ({
+    name: "Deploy Example App",
+    endpoints: [{ id: "00000000-0000-4000-8000-000000000002", type: "Endpoint" }],
+    actions: [deployAction(version)],
+    retry_minutes: "1440",
+  });
+
+  it("action1_create_automation_instance refuses it in a preview, without an upstream call", async () => {
+    const r = await CLIENT.callTool({
+      name: "action1_create_automation_instance",
+      arguments: { body: body("1.7_1797267560685") },
+    });
+    expect(r.isError).toBe(true);
+    const text = (r.content as { text: string }[])[0]!.text;
+    expect(text).toMatch(/software repository version ID/);
+    expect(text).toContain('Did you mean "1.7"?');
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it("action1_create_automation_schedule and action1_update_automation refuse it with execution allowed", async () => {
+    process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
+    resetConfigCache();
+    const schedule = await CLIENT.callTool({
+      name: "action1_create_automation_schedule",
+      arguments: {
+        body: { ...body("1.7_1797267560685"), settings: "DISABLED" },
+        dry_run: false,
+        confirm: "YES",
+      },
+    });
+    expect(schedule.isError).toBe(true);
+    expect(JSON.stringify(schedule.content)).toMatch(/software repository version ID/);
+    const update = await CLIENT.callTool({
+      name: "action1_update_automation",
+      arguments: {
+        automation_id: "a1",
+        body: { actions: [deployAction("1.7_1797267560685")] },
+        dry_run: false,
+        confirm: "YES",
+      },
+    });
+    expect(update.isError).toBe(true);
+    expect(JSON.stringify(update.content)).toMatch(/software repository version ID/);
+    expect(upstreamCalls).toHaveLength(0);
+  });
+
+  it("a deploy action with the version string previews normally", async () => {
+    const r = await CLIENT.callTool({
+      name: "action1_create_automation_instance",
+      arguments: { body: body("1.7") },
+    });
+    expect(r.isError, JSON.stringify(r)).toBeFalsy();
+  });
+});
+
+describe("unsupported generated tools", () => {
+  const unsupported = GENERATED_TOOL_MANIFEST.filter((t) => t.unsupported);
+
+  it("exist (the software upload pair)", () => {
+    expect(unsupported.map((t) => t.name).sort()).toEqual(
+      expect.arrayContaining(["action1_init_software_upload", "action1_upload_software_chunk"]),
+    );
+  });
+
+  it("lead their description with the full refusal text, including the console hint", async () => {
+    for (const entry of unsupported) {
+      const tool = TOOLS.find((t) => t.name === entry.name)!;
+      const r = await CLIENT.callTool({ name: entry.name, arguments: minimalArgs(entry.name) });
+      expect(r.isError).toBe(true);
+      const refusal = (r.content as { text: string }[])[0]!.text;
+      expect(refusal).toContain("Action1 console");
+      expect(tool.description!.startsWith(refusal), entry.name).toBe(true);
+      if (entry.path.endsWith("/upload")) {
+        expect(tool.description).toMatch(/Software Repository/);
+        expect(tool.description).toMatch(/action1_deploy_package/);
+      }
+    }
+    expect(upstreamCalls).toHaveLength(0);
+  });
+});

@@ -295,6 +295,9 @@ Deploy specific updates by package id. Each entry of `updates` names a
 vulnerability tools list it (repository packages list `Latest`); it is
 sent unchanged. Whether the API also accepts an empty string is not
 documented ([GOTCHAS](GOTCHAS.md#deploy-update-version-latest-unverified)).
+`version` is the version string (`1.7`), never a software repository
+version id (`1.7_1797267560685`); the tool refuses an id before anything
+is sent ([GOTCHAS](GOTCHAS.md#version-id-vs-version-string)).
 `reboot_after` is `no` (default), `if_required` or `yes`;
 `display_summary` is an optional note shown in the Action1 console.
 
@@ -316,7 +319,43 @@ documented ([GOTCHAS](GOTCHAS.md#deploy-update-version-latest-unverified)).
 
 Get the package ids from `action1_list_missing_updates`.
 
-#### `action1_deploy_package` / `action1_uninstall_program` / `action1_run_data_collection`
+#### `action1_deploy_package`
+
+Deploy software repository packages via the `deploy_package` template.
+`params` takes the template params as the spec describes them
+(`DeployPackage`; all three fields are marked required):
+
+- `packages`: `[{ "<package_id>": "<version string>" }]`, one map per
+  package.
+- `display_summary`: the text the Action1 console shows for the action.
+- `reboot_options`: `{ "auto_reboot": "no" }` or `{ "auto_reboot": "yes" }`;
+  with `yes` also `show_message` (`yes` / `no`), `message_text` and
+  `timeout` (minutes).
+
+Get the package id and its versions from
+`action1_get_software_repository_package` with `fields: "versions"`. Use
+the version's `version` (`1.7`), not its `id` (`1.7_1797267560685`):
+Action1 accepts the id without an error, but the agent then fails to
+download the installer. The tool refuses an id before anything is sent
+and names the likely version string
+([GOTCHAS](GOTCHAS.md#version-id-vs-version-string)).
+
+```jsonc
+{
+  "tool": "action1_deploy_package",
+  "arguments": {
+    "endpoint_id": "<uuid>",
+    "params": {
+      "display_summary": "Example App 1.7",
+      "packages": [{ "<package_id>": "1.7" }],
+      "reboot_options": { "auto_reboot": "no" }
+    },
+    "dry_run": true
+  }
+}
+```
+
+#### `action1_uninstall_program` / `action1_run_data_collection`
 
 Generic template-based wrappers; pass the template-specific `params` object.
 Inspect required parameters via `action1_get_action_template`.
