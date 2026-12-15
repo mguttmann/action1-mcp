@@ -113,4 +113,3 @@ the likely version string ("Did you mean "1.7"?"). It does not translate
 the value itself. The check covers `action1_deploy_package`,
 `action1_deploy_update`, `action1_execute_and_wait` in template mode and
 the `actions` of generated automation instance and schedule tools.
-
