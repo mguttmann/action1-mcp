@@ -46,4 +46,17 @@ describe("createdDespite400 read-back failures", () => {
     );
     expect(result).toMatchObject({ kind: "inconclusive", runId: RUN_ID });
   });
+
+  it("recognises a run id with non-ASCII characters", async () => {
+    const id = "Prüfung_1794871237344_2026-11-16_23-20-37";
+    const err = new Action1ApiError({
+      method: "POST",
+      url: `https://app.eu.action1.test/api/3.0/policies/instances/${ORG}`,
+      status: 400,
+      body: JSON.stringify({ developer_message: `automation instance with id=${id} not found` }),
+    });
+    const client = clientThatFails(() => undefined, new Error("connection reset"));
+    const result = await createdDespite400(client, `/policies/instances/${ORG}`, err);
+    expect(result).toMatchObject({ kind: "inconclusive", runId: id });
+  });
 });

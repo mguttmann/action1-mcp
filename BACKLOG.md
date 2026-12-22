@@ -58,6 +58,13 @@ open and why.
 - CVE plan package versions: `dedupePackages` in `src/tools/wrappers/index.ts` keys on `package_id` only, so when one package appears with several versions in `software[].available_updates`, only the first version stays in `candidate_packages`, which may not be the version that fixes the CVE on every affected endpoint.
 - Reboot filter spelling: `action1_list_endpoints` accepts `Yes`/`No` in any case and maps them to the spec value, while the generated `action1_list_group_contents` accepts only `Yes`/`No` (documented as a breaking change, but inconsistent between two similar tools).
 
+- Raw request after Action1's 400 "automation instance ... not found": `action1_raw_request` returns the plain error without the "may have started" hint the start tools give; `docs/GOTCHAS.md` names the exception.
+- Start tools and 408: only `action1_execute_and_wait` says after an HTTP 408 that the action may have started; the other start tools return the plain error.
+- Repository read before a deploy: packages are read one after another with the normal request timeout, so an unresponsive repository delays a deploy by up to `ACTION1_REQUEST_TIMEOUT_MS` per package.
+- Version note on failed starts: `action1_execute_and_wait` leaves out the `version_check` note when the start or the wait fails.
+- Keychain values with non-ASCII characters: `security -w` prints them as hex, so such a value (at most a self-chosen `MCP_HTTP_TOKEN`) is read wrongly.
+- `scripts/live-shape-check.mjs` does not read the Keychain; export the variables for it.
+
 ## Tests
 
 - Compatibility baseline: `toolsListBaseline.test.ts` compares names, required inputs, annotations, output schemas, resources and prompts with the v0.5.0 fixture, but not input types or enum values (several were narrowed on purpose in 0.6.0 and are listed as breaking changes).

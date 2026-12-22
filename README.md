@@ -523,8 +523,6 @@ reverse-engineered field set. If you change the payload, update the test.
 Open candidates (see also
 [`docs/api-coverage-gaps.md`](docs/api-coverage-gaps.md)):
 
-- npm releases with provenance from the release workflow (trusted
-  publisher configured; the first workflow publish is pending).
 - Live validation of the destructive tools listed under
   [Validation status](#validation-status) on a test endpoint.
 - A Cloudflare Workers deployment of the HTTP transport.

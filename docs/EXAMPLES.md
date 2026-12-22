@@ -231,12 +231,16 @@ The response includes `connectivity.online` and a human-readable
   "arguments": {
     "body": {
       "name": "Disable Telemetry",
-      "retry_minutes": 1440,
+      "retry_minutes": "1440",
       "endpoints": [{ "id": "<group-uuid>", "type": "EndpointGroup" }],
       "actions": [{
         "name": "Run Script",
         "template_id": "run_script",
-        "params": { "run_script_id": "<script-uuid>" }
+        "params": {
+          "display_summary": "Disable Telemetry",
+          "run_script_id": "<script-uuid>",
+          "run_script_params": []
+        }
       }]
     },
     "dry_run": true

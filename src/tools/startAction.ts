@@ -274,7 +274,7 @@ export async function startAction(
 // with id=<id> not found" after it created and started that run. The
 // named run is read back once; the POST is never sent again, because
 // that would start a second run.
-const NOT_FOUND_AFTER_CREATE = /automation instance with id=([A-Za-z0-9_.-]+) not found/;
+const NOT_FOUND_AFTER_CREATE = /automation instance with id=([^\s"\\]+) not found/;
 
 export const CREATED_DESPITE_400_WARNING =
   "Action1 answered the create request with HTTP 400 'automation instance ... not found', " +
