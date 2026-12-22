@@ -205,8 +205,18 @@ claude mcp add action1 -- node --env-file=/abs/path/to/action1-mcp/.env /abs/pat
 claude mcp add --scope user action1 -- node --env-file=/abs/path/to/.env /abs/path/to/dist/index.js
 ```
 
-Verify with `claude mcp list`. In a Claude Code session, `/mcp` shows the
-loaded servers and their tools.
+If you replace `node` with an absolute path, pick one that stays put.
+Under fnm, `$(command -v node)` returns a temporary per-shell path that is
+deleted when the shell exits. Use the default alias instead:
+`"$FNM_DIR/aliases/default/bin/node"`. Your shell expands it when you run
+`claude mcp add`; `fnm env` sets `FNM_DIR`, and the folder differs per
+install, so keep the quotes. The alias exists after
+`fnm default <version>`; check it with
+`ls "$FNM_DIR/aliases/default/bin/node"`.
+
+Verify with `claude mcp list`; `claude mcp get action1` shows the saved
+command (and the `-e` values, so do not paste its output anywhere). In a
+Claude Code session, `/mcp` shows the loaded servers and their tools.
 
 ### Claude Desktop (macOS / Windows)
 

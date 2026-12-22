@@ -294,6 +294,11 @@ terminal (`node --env-file=/abs/path/.env /abs/path/dist/index.js`) to
 see the error message. Common causes:
 
 - Wrong absolute path.
+- A node path that no longer exists. Version managers such as fnm give each
+  shell a temporary node path and delete it when the shell exits. Check the
+  saved command with `claude mcp get action1`, then add the server again
+  with a stable path
+  ([INSTALLATION](INSTALLATION.md#claude-code-cli)).
 - Node older than 22.12, the supported minimum (check `node -v`).
 - `.env` permissions wrong (must be readable by the user running Claude
   Code).
