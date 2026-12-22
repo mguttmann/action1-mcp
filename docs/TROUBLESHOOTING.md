@@ -60,6 +60,16 @@ Typos in the boolean switches (`ACTION1_ALLOW_DESTRUCTIVE=ture`) and
 out-of-range numbers (`PORT`, the timeout and minute settings) also abort
 startup, on purpose.
 
+With `ACTION1_KEYCHAIN=true`, `Keychain lookup of <NAME> timed out` or
+`... security exited <n>` means macOS blocked the read. The server stops
+after the first failed key. Common causes:
+
+- The login keychain is locked (SSH session, service started at boot).
+  Unlock it with `security unlock-keychain`.
+- The item was created in Keychain Access, so its access list does not
+  include `/usr/bin/security`. Store it again with
+  `scripts/keychain-store.sh`.
+
 ### Every tool returns `HTTP 401`
 
 The OAuth token exchange is failing. Check:

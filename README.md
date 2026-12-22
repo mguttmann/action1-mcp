@@ -304,6 +304,7 @@ All configuration is via environment variables. Copy
 | `ACTION1_LAST_SEEN_STALE_MINUTES` | `10` | Minutes since `last_seen` before an endpoint counts as offline, 1 to 1440: the offline check before an action, `connectivity.online` of `action1_get_endpoint` and the fresh / stale counts of `action1_endpoints_summary`. |
 | `ACTION1_REQUEST_TIMEOUT_MS` | `60000` | Budget for one Action1 API call including retries, 1000 to 600000. |
 | `ACTION1_TOKEN_TIMEOUT_MS` | `15000` | Timeout for one OAuth token attempt, 1000 to 600000. |
+| `ACTION1_KEYCHAIN` | `false` | macOS only: reads `ACTION1_BASE_URL`, `ACTION1_ORG_ID`, `ACTION1_CLIENT_ID`, `ACTION1_CLIENT_SECRET` and `MCP_HTTP_TOKEN` from the login Keychain when the environment leaves them unset. See [INSTALLATION](docs/INSTALLATION.md#macos-keychain-instead-of-env-or--e-optional). |
 | `ACTION1_LOG_LEVEL` | `info` | `debug`, `info`, `notice`, `warn`, `error`, `critical`, `alert` or `emergency` (case-insensitive). |
 | `PORT` | `3000` | HTTP mode: listen port. |
 | `HOST` | `127.0.0.1` | HTTP mode: bind address. |

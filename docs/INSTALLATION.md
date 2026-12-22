@@ -109,6 +109,44 @@ Keep comments on their own line. Empty values mean "use the default".
 the [README](../README.md#configuration) and in
 `node dist/index.js --help`.
 
+### macOS Keychain instead of `.env` or `-e` (optional)
+
+On macOS the server can read the credentials from your login Keychain, so
+no file, host configuration or shell history holds them. This is an
+additional option; `.env`, the host's `env` block and the MCPB wizard work
+as before. Run the script from a clone in your own terminal, not through an
+agent or a chat:
+
+```bash
+scripts/keychain-store.sh                  # the four ACTION1_* values below
+scripts/keychain-store.sh MCP_HTTP_TOKEN   # only for --http
+```
+
+It asks for `ACTION1_BASE_URL`, `ACTION1_ORG_ID`, `ACTION1_CLIENT_ID` and
+`ACTION1_CLIENT_SECRET` with hidden input and stores one item each
+(service = variable name, account = your login user). Run it again to
+change a value. Without a clone (npx), store each value with macOS's own
+prompt, `-w` last and without a value:
+
+```bash
+security add-generic-password -U -s ACTION1_CLIENT_SECRET -a "$USER" -w
+```
+
+Then start the server with `ACTION1_KEYCHAIN=true` as its only credential
+setting:
+
+```bash
+claude mcp add action1 -e ACTION1_KEYCHAIN=true -- npx -y action1-mcp-server
+```
+
+Values in the environment win over the Keychain. The Keychain is read once
+at startup, so restart the server after a change. A value missing in both
+places stops the start with `<NAME> is not set in the environment or the
+macOS Keychain.` On other systems the setting is a configuration error.
+Programs running as your user can read these items through
+`/usr/bin/security` as well; the Keychain keeps the values out of files, it
+does not isolate them from your own account.
+
 ## Step 3: Smoke test (source install)
 
 ```bash
@@ -142,7 +180,10 @@ From npm (Option C): `-e` sets each environment variable for the server.
 Type the values in your own shell, never into a chat; Claude Code stores
 them in its configuration (`~/.claude.json` for the local and user
 scopes, `.mcp.json` in the repository for the project scope, so do not
-use the project scope with real credentials).
+use the project scope with real credentials). The secret also lands in
+your shell history; on macOS the
+[Keychain option](#macos-keychain-instead-of-env-or--e-optional) avoids
+both.
 
 ```bash
 claude mcp add action1 \
