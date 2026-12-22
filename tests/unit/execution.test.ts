@@ -131,19 +131,14 @@ describe.each([
     expectPathContains: "/policies/instances/",
   },
   {
-    tool: "action1_deploy_package",
-    args: {
-      endpoint_id: ENDPOINT_UUID,
-      params: { package: "AnyDesk" },
-      dry_run: true,
-    },
-    expectPathContains: "/policies/instances/",
-  },
-  {
     tool: "action1_uninstall_program",
     args: {
       endpoint_id: ENDPOINT_UUID,
-      params: { program: "AnyDesk" },
+      params: {
+        display_summary: "AnyDesk",
+        packages: [{ "name:AnyDesk.msi": "*" }],
+        reboot_options: { auto_reboot: "no" },
+      },
       dry_run: true,
     },
     expectPathContains: "/policies/instances/",
@@ -236,6 +231,38 @@ describe("destructive tools - input validation", () => {
       },
     });
     expect(result.isError).toBe(true);
+  });
+
+  it("action1_deploy_package dry_run=true reads the package versions once and posts nothing", async () => {
+    const stub = buildFetchStub([
+      {
+        match: (url, init) =>
+          (init.method ?? "GET") === "GET" &&
+          url.includes("/software-repository/") &&
+          url.includes("/AnyDesk_pkg"),
+        body: { id: "AnyDesk_pkg", versions: [{ id: "9.0_1", version: "9.0" }] },
+      },
+    ]);
+    vi.stubGlobal("fetch", stub);
+    const result = await CLIENT.callTool({
+      name: "action1_deploy_package",
+      arguments: {
+        endpoint_id: ENDPOINT_UUID,
+        params: {
+          display_summary: "AnyDesk 9.0",
+          packages: [{ AnyDesk_pkg: "9.0" }],
+          reboot_options: { auto_reboot: "no" },
+        },
+        dry_run: true,
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const sc = result.structuredContent as Record<string, unknown>;
+    expect(sc.dry_run).toBe(true);
+    expect((sc.would_send as { path: string }).path).toContain("/policies/instances/");
+    const calls = stub.mock.calls.filter((c) => !String(c[0]).endsWith("/oauth2/token"));
+    expect(calls).toHaveLength(1);
+    expect((calls[0]![1] as RequestInit | undefined)?.method ?? "GET").toBe("GET");
   });
 
   it("action1_deploy_package rejects missing params", async () => {
@@ -1012,10 +1039,21 @@ describe("raw upstream bodies in error texts", () => {
 // A repository package version has `id` "<version>_<13-digit ms
 // timestamp>" and `version` "<version>". Action1 accepts the id in
 // `packages` without an error, but the agent then fails to download
-// the installer; the tools must refuse it before the guard and before
-// any upstream call, also in a dry_run preview.
+// the installer; the tools must refuse it before the guard, also in a
+// dry_run preview, and name the version of that record. The ID without
+// its timestamp is not reliably the version ("1.7" is "1.7.0" here).
 describe("deploy tools reject a repository version ID", () => {
   const VERSION_ID = "1.7_1797267560685";
+  const REPOSITORY = {
+    match: (u: string) => u.includes("/software-repository/"),
+    body: { versions: [{ id: VERSION_ID, version: "1.7.0" }] },
+  };
+  const postCount = (stub: ReturnType<typeof vi.fn>): number =>
+    stub.mock.calls.filter(
+      (c) =>
+        (c[1] as RequestInit | undefined)?.method === "POST" &&
+        !String(c[0]).endsWith("/oauth2/token"),
+    ).length;
   const cases = [
     {
       tool: "action1_deploy_package",
@@ -1041,7 +1079,7 @@ describe("deploy tools reject a repository version ID", () => {
 
   for (const c of cases) {
     it(`${c.tool} refuses the version ID in a dry_run preview`, async () => {
-      const stub = buildFetchStub([]);
+      const stub = buildFetchStub([REPOSITORY]);
       vi.stubGlobal("fetch", stub);
       const result = await CLIENT.callTool({
         name: c.tool,
@@ -1049,10 +1087,9 @@ describe("deploy tools reject a repository version ID", () => {
       });
       expect(result.isError).toBe(true);
       const text = (result.content as { text: string }[])[0]!.text;
-      expect(text).toMatch(/software repository version ID/);
-      expect(text).toContain(`${c.template} expects the version string`);
-      expect(text).toContain('Did you mean "1.7"?');
-      expect(nonTokenCallCount(stub)).toBe(0);
+      expect(text).toContain(`${c.template} takes the version string`);
+      expect(text).toContain('version string is "1.7.0"');
+      expect(postCount(stub)).toBe(0);
     });
 
     it(`${c.tool} refuses the version ID before executing, with execution allowed`, async () => {
@@ -1060,6 +1097,7 @@ describe("deploy tools reject a repository version ID", () => {
       resetConfigCache();
       try {
         const stub = buildFetchStub([
+          REPOSITORY,
           { match: (u) => u.includes("/policies/instances/"), body: { id: "inst-1" } },
         ]);
         vi.stubGlobal("fetch", stub);
@@ -1068,7 +1106,7 @@ describe("deploy tools reject a repository version ID", () => {
           arguments: { ...c.args, dry_run: false, confirm: "YES" },
         });
         expect(result.isError).toBe(true);
-        expect(nonTokenCallCount(stub)).toBe(0);
+        expect(postCount(stub)).toBe(0);
       } finally {
         delete process.env.ACTION1_ALLOW_DESTRUCTIVE;
         resetConfigCache();
@@ -1077,10 +1115,10 @@ describe("deploy tools reject a repository version ID", () => {
   }
 
   it("action1_deploy_package previews the version string unchanged", async () => {
-    vi.stubGlobal("fetch", buildFetchStub([]));
+    vi.stubGlobal("fetch", buildFetchStub([REPOSITORY]));
     const params = {
       display_summary: "Example App 1.7",
-      packages: [{ Example_App_1690000000000: "1.7" }],
+      packages: [{ Example_App_1690000000000: "1.7.0" }],
       reboot_options: { auto_reboot: "no" },
     };
     const result = await CLIENT.callTool({
@@ -1094,8 +1132,8 @@ describe("deploy tools reject a repository version ID", () => {
     expect(sc.would_send.body.actions[0]!.params).toEqual(params);
   });
 
-  it("action1_execute_and_wait in template mode refuses the version ID without an upstream call", async () => {
-    const stub = buildFetchStub([]);
+  it("action1_execute_and_wait in template mode refuses the version ID before the endpoint probe", async () => {
+    const stub = buildFetchStub([REPOSITORY]);
     vi.stubGlobal("fetch", stub);
     const result = await CLIENT.callTool({
       name: "action1_execute_and_wait",
@@ -1108,7 +1146,24 @@ describe("deploy tools reject a repository version ID", () => {
       },
     });
     expect(result.isError).toBe(true);
-    expect((result.content as { text: string }[])[0]!.text).toContain('Did you mean "1.7"?');
+    expect((result.content as { text: string }[])[0]!.text).toContain('version string is "1.7.0"');
+    expect(nonTokenCallCount(stub)).toBe(1);
+  });
+
+  it("action1_deploy_update with normal versions makes no repository read", async () => {
+    const stub = buildFetchStub([REPOSITORY]);
+    vi.stubGlobal("fetch", stub);
+    const result = await CLIENT.callTool({
+      name: "action1_deploy_update",
+      arguments: {
+        endpoint_id: ENDPOINT_UUID,
+        updates: [
+          { package_id: "a", version: "Latest" },
+          { package_id: "b", version: "1.7" },
+        ],
+      },
+    });
+    expect(result.isError).toBeFalsy();
     expect(nonTokenCallCount(stub)).toBe(0);
   });
 

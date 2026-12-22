@@ -86,6 +86,18 @@ makes no upstream call for a preview. `action1_reboot_endpoint` runs its
 connectivity probe only after the guard, so its preview makes no upstream
 call either.
 
+Every tool that creates or updates an automation or policy instance or
+schedule (the template tools, `action1_execute_and_wait` in template
+mode, the generated automation tools and `action1_raw_request` on those
+paths) checks the action params before the guard. For `deploy_package`
+this makes one read per distinct package,
+`GET /software-repository/{org}/{package}?fields=versions`, also for a
+preview and for a call the guard then refuses. `deploy_update` reads only
+for a value with the shape of a version ID. The `ACTION1_ALLOWED_ORG_IDS`
+checks run before the read. A failed read does not block the call; it
+adds a note that the version could not be verified (see
+[GOTCHAS](GOTCHAS.md#action-params-action1-accepts-and-then-fails)).
+
 ### Limiting what the model can reach
 
 - `ACTION1_ALLOWED_ORG_IDS`: a comma-separated list of organization UUIDs.

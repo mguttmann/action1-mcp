@@ -509,7 +509,7 @@ describe("generated automation tools reject a repository version ID in deploy ac
     retry_minutes: "1440",
   });
 
-  it("action1_create_automation_instance refuses it in a preview, without an upstream call", async () => {
+  it("action1_create_automation_instance refuses it in a preview", async () => {
     const r = await CLIENT.callTool({
       name: "action1_create_automation_instance",
       arguments: { body: body("1.7_1797267560685") },
@@ -517,8 +517,7 @@ describe("generated automation tools reject a repository version ID in deploy ac
     expect(r.isError).toBe(true);
     const text = (r.content as { text: string }[])[0]!.text;
     expect(text).toMatch(/software repository version ID/);
-    expect(text).toContain('Did you mean "1.7"?');
-    expect(upstreamCalls).toHaveLength(0);
+    expect(upstreamCalls.every((c) => (c.init.method ?? "GET") === "GET")).toBe(true);
   });
 
   it("action1_create_automation_schedule and action1_update_automation refuse it with execution allowed", async () => {
@@ -545,7 +544,7 @@ describe("generated automation tools reject a repository version ID in deploy ac
     });
     expect(update.isError).toBe(true);
     expect(JSON.stringify(update.content)).toMatch(/software repository version ID/);
-    expect(upstreamCalls).toHaveLength(0);
+    expect(upstreamCalls.every((c) => (c.init.method ?? "GET") === "GET")).toBe(true);
   });
 
   it("a deploy action with the version string previews normally", async () => {

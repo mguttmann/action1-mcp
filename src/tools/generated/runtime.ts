@@ -3,11 +3,10 @@
 // touches this file. Edit it like any other source file.
 import { assertSafeApiPath, type Action1Client } from "../../client/action1Client.js";
 import { runDestructive } from "../destructiveGuard.js";
-import { actionsPackageVersionIdError } from "../../payloads/deployPackages.js";
+import { checkActionRequest, withVersionNotes } from "../actionParams.js";
 import {
   cappedListResult,
   compactionNote,
-  errorResult,
   jsonResult,
   pagedListResult,
   runTool,
@@ -66,11 +65,9 @@ export async function runGenerated(opts: RunGeneratedOptions): Promise<CallToolR
     // Org ids inside the body (target_organization_id, organization_ids,
     // ...) are held to ACTION1_ALLOWED_ORG_IDS like the org_id argument.
     assertPayloadOrgsAllowed(opts.body);
-    // A deploy_package / deploy_update action with a repository version
-    // ID instead of a version string (automation instance or schedule
-    // bodies) is refused before the guard, also in a dry_run preview.
-    const invalidPackages = actionsPackageVersionIdError(opts.body);
-    if (invalidPackages) return errorResult(invalidPackages);
+    // The actions of automation instance and schedule bodies are checked
+    // before the guard, so a dry_run preview reports bad params too.
+    const versionNotes = await checkActionRequest(opts.client, opts);
     const perform = async (): Promise<CallToolResult> => {
       // List contract of paginated GET tools: `limit` is the most items
       // one call returns, `from` the first record when no cursor is
@@ -206,7 +203,7 @@ export async function runGenerated(opts: RunGeneratedOptions): Promise<CallToolR
     };
 
     if (opts.destructive) {
-      return await runDestructive(
+      const result = await runDestructive(
         opts.destructive,
         {
           toolName: opts.toolName,
@@ -218,6 +215,7 @@ export async function runGenerated(opts: RunGeneratedOptions): Promise<CallToolR
         },
         perform,
       );
+      return withVersionNotes(result, versionNotes);
     }
     return await perform();
   });

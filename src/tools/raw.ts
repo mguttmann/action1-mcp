@@ -5,6 +5,7 @@ import { formatShape, jsonResult, runTool, singleObjectOutputShape } from "./hel
 import { destructiveGuardShape, runDestructive } from "./destructiveGuard.js";
 import { GENERATED_SKIPPED_OPERATIONS, GENERATED_TOOL_MANIFEST } from "./generated/index.js";
 import { assertPathOrgAllowed, assertPayloadOrgsAllowed } from "./orgScope.js";
+import { checkActionRequest, withVersionNotes } from "./actionParams.js";
 
 /** Documented API path templates, for the org check on free-form paths. */
 const API_PATH_TEMPLATES = [...GENERATED_TOOL_MANIFEST, ...GENERATED_SKIPPED_OPERATIONS];
@@ -81,7 +82,10 @@ export function registerRawTool(server: McpServer, client: Action1Client): void 
         if (args.method === "GET" || args.method === "HEAD") {
           return perform();
         }
-        return runDestructive(
+        // After the org checks (it may read the software repository) and
+        // before the guard, as on the dedicated tools.
+        const versionNotes = await checkActionRequest(client, args);
+        const result = await runDestructive(
           args,
           {
             toolName: "action1_raw_request",
@@ -93,6 +97,7 @@ export function registerRawTool(server: McpServer, client: Action1Client): void 
           },
           perform,
         );
+        return withVersionNotes(result, versionNotes);
       }),
   );
 }

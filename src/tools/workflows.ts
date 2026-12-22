@@ -18,7 +18,6 @@ import { log } from "../utils/logger.js";
 import { filterEndpointResultDetails } from "../utils/filterOutput.js";
 import { sleep } from "../utils/sleep.js";
 import { DEFAULT_POLL_INTERVAL_MS } from "../constants.js";
-import { packageVersionIdError } from "../payloads/deployPackages.js";
 import { buildSimplePolicyPayload } from "../payloads/policyInstance.js";
 import { detectPlatform, type Platform } from "../utils/osDetect.js";
 import {
@@ -29,6 +28,7 @@ import {
   successExitCodesSchema,
 } from "./startAction.js";
 import { checkDestructiveGuard, destructiveGuardShape } from "./destructiveGuard.js";
+import { checkActionRequest, withVersionNotes } from "./actionParams.js";
 
 import { AUTOMATION_TERMINAL_STATUSES, isTerminalAutomationStatus } from "../spec/entities.js";
 
@@ -174,18 +174,13 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
         if (args.mode === "template" && !args.template_id) {
           return errorResult("template_id is required when mode = 'template'.");
         }
-        // Before the endpoint probe below: no upstream call for a deploy
-        // action that names a repository version ID.
-        const invalidPackages =
-          args.mode === "template" ? packageVersionIdError(args.template_id!, args.params) : null;
-        if (invalidPackages) return errorResult(invalidPackages);
-
         // Script mode needs the endpoint OS for the payload, so the
         // endpoint lookup (and the connectivity check) runs before the
         // guard and therefore also for dry_run. See docs/SECURITY.md.
         let platform: Platform;
         let postPath: string;
         let payload: unknown;
+        let versionNotes: string[] = [];
 
         if (args.mode === "script") {
           const resolved = await resolveScriptPlatform(client, {
@@ -210,6 +205,18 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
             cfg,
           ));
         } else {
+          postPath = policyInstancesPath(orgId);
+          payload = buildSimplePolicyPayload({
+            endpointId: args.endpoint_id,
+            templateId: args.template_id!,
+            ...(args.params !== undefined ? { params: args.params } : {}),
+            ...(args.name !== undefined ? { name: args.name } : {}),
+          });
+          versionNotes = await checkActionRequest(client, {
+            method: "POST",
+            path: postPath,
+            body: payload,
+          });
           const probe = await probeEndpoint(client, {
             orgId,
             endpointId: args.endpoint_id,
@@ -219,20 +226,13 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
           });
           if (!probe.ok) return probe.error;
           platform = detectPlatform(probe.data);
-          postPath = policyInstancesPath(orgId);
-          payload = buildSimplePolicyPayload({
-            endpointId: args.endpoint_id,
-            templateId: args.template_id!,
-            ...(args.params !== undefined ? { params: args.params } : {}),
-            ...(args.name !== undefined ? { name: args.name } : {}),
-          });
         }
 
         const guard = checkDestructiveGuard(args, {
           toolName: "action1_execute_and_wait",
           preview: { method: "POST", path: postPath, body: payload },
         });
-        if (guard) return guard;
+        if (guard) return withVersionNotes(guard, versionNotes);
 
         // POST /policies/instances (and /automations/instances) creates a
         // new action instance server-side. The client never re-sends a
@@ -295,16 +295,13 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
             `${describeError(err)}\n\nThe action was started as automation instance ${instanceId}; this error happened afterwards, while waiting for its result. Do not re-run the action. Check its status with action1_wait_for_automation (instance_id "${instanceId}", endpoint_id "${args.endpoint_id}") or action1_get_automation_status.`,
           );
         }
-        return jsonResult(
-          { instance_id: instanceId, platform, status: finalStatus, output },
-          {
-            instance_id: instanceId,
-            platform,
-            status: finalStatus,
-            output,
-          },
-          args.response_format,
-        );
+        const result = {
+          instance_id: instanceId,
+          platform,
+          status: finalStatus,
+          output,
+        };
+        return withVersionNotes(jsonResult(result, result, args.response_format), versionNotes);
       }),
   );
 }

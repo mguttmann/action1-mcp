@@ -89,7 +89,7 @@ export function registerExecutionTools(server: McpServer, client: Action1Client)
     name: "action1_deploy_package",
     title: "Deploy a software package",
     description:
-      'Deploy software repository packages via the deploy_package template. params: packages: [{"<package_id>": "<version string>"}] (e.g. [{"<package_id>": "1.7"}]), display_summary (console text) and reboot_options: {auto_reboot: "no"} or {auto_reboot: "yes"} (with "yes" also show_message "yes"/"no", message_text, timeout in minutes); the spec marks all three required. Get the package id and versions from action1_get_software_repository_package with fields=versions and use the version\'s `version`, not its `id` ("1.7_1797267560685"): Action1 accepts an id but the install fails later, so this tool refuses it.',
+      'Deploy software repository packages via the deploy_package template. params: packages: [{"<package_id>": "<version string>"}] (e.g. [{"<package_id>": "1.7"}]), display_summary (console text) and reboot_options: {auto_reboot: "no"} or {auto_reboot: "yes"} (with "yes" also show_message "yes"/"no", message_text, timeout in minutes); the spec marks all three required. Get the package id and versions from action1_get_software_repository_package with fields=versions and use the version\'s `version`, not its `id` ("1.7_1797267560685"): Action1 accepts an id but the install fails later, so this tool checks each version against the software repository first (also in a dry run) and refuses an id or an unknown version.',
     templateId: "deploy_package",
     actionName: "Deploy Package",
     shape: {
@@ -105,7 +105,7 @@ export function registerExecutionTools(server: McpServer, client: Action1Client)
     name: "action1_uninstall_program",
     title: "Uninstall a program",
     description:
-      "Uninstall software via the uninstall_program template. Use action1_get_action_template for the params schema.",
+      'Uninstall software via the uninstall_program template. params (all required): packages: [{"<package_id>" or "name:<display name>.msi": "*", "< x.y.z" or "x.y.z"}], display_summary (console text) and reboot_options: {auto_reboot: "no"} or {auto_reboot: "yes"}.',
     templateId: "uninstall_program",
     actionName: "Uninstall Program",
     shape: {

@@ -98,18 +98,59 @@ needs a real deploy against a test endpoint.
 
 A software repository package version has two similar values:
 `action1_get_software_repository_package` with `fields: "versions"`
-returns each version with an `id` such as `1.7_1797267560685` (the
-version string, `_` and a 13-digit millisecond timestamp) and a
-`version` such as `1.7`. The `packages` maps of the `deploy_package` and
-`deploy_update` templates take the `version`: `[{ "<package_id>": "1.7" }]`,
-as in the spec examples and in automations created in the console.
+returns each version with an `id` such as `7.39.21108_1787098706695` (it
+ends in `_` and a 13-digit millisecond timestamp) and a `version` such
+as `7.39.21108.0`. The `packages` maps of the `deploy_package` and
+`deploy_update` templates take the `version`:
+`[{ "<package_id>": "7.39.21108.0" }]`, as in the spec examples and in
+automations created in the console. As this example shows, the `id`
+without its timestamp is not always the version, so read the `version`
+field and do not shorten the `id`.
 
 With the `id` instead, Action1 accepts the request without an error, but
 the agent gets no installer and the action fails minutes later with
-"Failed to download the installation package". The server therefore
-refuses any `packages` value of the form `<text>_<13 digits>` before the
-guard and before any upstream call, also in a dry-run preview, and names
-the likely version string ("Did you mean "1.7"?"). It does not translate
-the value itself. The check covers `action1_deploy_package`,
-`action1_deploy_update`, `action1_execute_and_wait` in template mode and
-the `actions` of generated automation instance and schedule tools.
+"Failed to download the installation package". The server refuses it, see
+the next section.
+
+## Action params Action1 accepts and then fails
+
+Action1's create call takes an action whose params are wrong for the
+template and lets it fail on the endpoint later, so the guard's preview
+alone proves nothing. `src/tools/actionParams.ts` therefore checks the
+`actions` before the guard, in a preview and in an execution alike, on
+every tool that creates or updates an automation or policy instance or
+schedule: the template tools, `action1_execute_and_wait` in template
+mode, the generated automation instance and schedule tools, and
+`action1_raw_request` with POST, PUT or PATCH on those paths.
+
+- **`deploy_package`**: `packages`, `display_summary` and
+  `reboot_options` are required, as in the spec. Each version is compared
+  with the live repository
+  (`GET /software-repository/{orgId}/{packageId}?fields=versions`, one
+  read per distinct package, also in a dry run). A version ID is refused
+  with the `version` of that record, a version the package does not have
+  with the list of versions, and a package that is not in the repository
+  as not found (Action1 answers a deleted package with `200` and an empty
+  `text/html` body).
+- **`deploy_update`**: only a value with the shape of a version ID
+  (`<text>_<13 digits>`) is looked up and refused. `Latest` and normal
+  versions pass unchanged and cause no read.
+- **`uninstall_program`**: `packages`, `display_summary` and
+  `reboot_options` are required; versions such as `*` or `< 2.0` are not
+  compared.
+- **`run_script`**: `run_script_params` must be a list (`[]` for a script
+  without parameters; `""` is accepted by Action1 and fails later), and a
+  `run_script_id` or `run_script_text` must be present. A wrong
+  `run_script_params` is reported by type only, because script parameters
+  can carry credentials.
+
+**When the repository cannot be read** (for example a `403` for a
+credential without `view_software_repository`, a 5xx, a timeout or an
+unexpected answer), the deploy is not blocked. The preview and the result
+then carry a note, also as `version_check`, that the version could not be
+verified. A value with the shape of a version ID is still refused.
+
+A schedule update that resends its actions is checked too, so a schedule
+whose package version has left the repository needs a valid version
+first. Params of `update_ring`, `reboot`, `run_powershell` and
+`run_data_collection` are not checked.

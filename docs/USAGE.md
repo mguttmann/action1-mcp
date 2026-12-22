@@ -296,8 +296,10 @@ vulnerability tools list it (repository packages list `Latest`); it is
 sent unchanged. Whether the API also accepts an empty string is not
 documented ([GOTCHAS](GOTCHAS.md#deploy-update-version-latest-unverified)).
 `version` is the version string (`1.7`), never a software repository
-version id (`1.7_1797267560685`); the tool refuses an id before anything
-is sent ([GOTCHAS](GOTCHAS.md#version-id-vs-version-string)).
+version id (`1.7_1797267560685`); the tool looks up an id in the software
+repository and refuses it with the matching version string
+([GOTCHAS](GOTCHAS.md#version-id-vs-version-string)). Other values cause
+no lookup.
 `reboot_after` is `no` (default), `if_required` or `yes`;
 `display_summary` is an optional note shown in the Action1 console.
 
@@ -336,9 +338,13 @@ Get the package id and its versions from
 `action1_get_software_repository_package` with `fields: "versions"`. Use
 the version's `version` (`1.7`), not its `id` (`1.7_1797267560685`):
 Action1 accepts the id without an error, but the agent then fails to
-download the installer. The tool refuses an id before anything is sent
-and names the likely version string
-([GOTCHAS](GOTCHAS.md#version-id-vs-version-string)).
+download the installer. The tool therefore compares each version with the
+software repository before the guard, so a dry run makes one read per
+package too (permission `view_software_repository`). A version id, an
+unknown version or an unknown package is refused. When the repository
+cannot be read, the call goes on and the preview or result carries a
+`version_check` note that the version could not be verified
+([GOTCHAS](GOTCHAS.md#action-params-action1-accepts-and-then-fails)).
 
 ```jsonc
 {
@@ -359,6 +365,10 @@ and names the likely version string
 
 Generic template-based wrappers; pass the template-specific `params` object.
 Inspect required parameters via `action1_get_action_template`.
+`action1_uninstall_program` needs the fields the spec requires
+(`UninstallPackage`): `packages`, for example
+`[{ "name:Example App.msi": "*" }]`, `display_summary` and
+`reboot_options`.
 
 ### Polling / results
 
