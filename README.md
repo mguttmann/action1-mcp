@@ -14,6 +14,13 @@ changes off unless you switch them on.
 > sponsored by or supported by Action1 Corporation. "Action1" is a
 > trademark of Action1 Corporation. See [`NOTICE`](NOTICE).
 
+Action1 also publishes an official MCP server,
+[Action1Corp/Action1-MCP](https://github.com/Action1Corp/Action1-MCP). It
+is read-only: by its own description it "cannot deploy software or change
+Action1 data". This community project also covers changes, behind the
+guard. See the
+[FAQ](docs/FAQ.md#is-there-an-official-action1-mcp-server).
+
 ## Status
 
 Every operation of the pinned Action1 OpenAPI snapshot is reachable

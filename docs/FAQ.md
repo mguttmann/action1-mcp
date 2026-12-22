@@ -108,6 +108,20 @@ with the settings in the host's `env` block, or
 [`INSTALLATION.md`](INSTALLATION.md#continuedev--cody--generic-stdio-clients)
 has the JSON snippet.
 
+### Is there an official Action1 MCP server?
+
+Yes: [Action1Corp/Action1-MCP](https://github.com/Action1Corp/Action1-MCP),
+published by Action1 in December 2026 (Python, Apache-2.0). It runs
+locally and is read-only: its README says it "cannot deploy software or
+change Action1 data". If you only want to query your data, or want a
+server from the vendor, use that one.
+
+This project is an independent community server. It also covers the
+operations that change state (scripts, deployments, reboots, group and
+account changes), off by default and behind the
+[destructive guard](SECURITY.md#destructive-guard). Do not contact Action1
+support about it.
+
 ### Is the npm package `action1-mcp-server` this project?
 
 Yes. It is published from this repository; its command is `action1-mcp`.
