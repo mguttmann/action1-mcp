@@ -42,9 +42,7 @@ open and why.
 - Tool surface: destructive tools stay visible without `ACTION1_ALLOW_DESTRUCTIVE` (previews work), near-duplicate pairs remain (`list_missing_updates` / `list_endpoint_missing_updates`, `audit_log_search` / `list_audit_events`), and `tools/list` is large; `ACTION1_TOOLSETS` is the lever.
 - Tool names: older names that break the `action1_<verb>_<resource>` rule stay, because consumers call tools by name and the baseline test forbids renames; the naming test grandfathers exactly these.
 - Curated output schemas: the curated tools listed in `CURATED_WITHOUT_SHAPE` (`tests/integration/specShapes.test.ts`) still have an open output schema; whoever touches their files shrinks that list.
-- Execute-and-wait start path (structure): `action1_execute_and_wait` starts its action through its own POST and instance id parsing instead of the shared start path in `src/tools/startAction.ts`. Its error texts now match (masked body, no "may have started" on a 4xx), but the two paths can drift.
-- Polling deadline: the poll loop in `src/tools/workflows.ts` sleeps a full interval without clamping it to the deadline, so `timeout_seconds` can be exceeded by up to one interval.
-- Start error classification: the execute-and-wait start path in `src/tools/workflows.ts` treats every 4xx as "nothing started", including a 408 that a proxy or load balancer can send after forwarding the request, so the "may have started" hint is dropped in that case. No damage reproduced.
+- Execute-and-wait start path (structure): `action1_execute_and_wait` starts its action through its own POST and instance id parsing instead of the shared start path in `src/tools/startAction.ts`. Error texts and the read-back after a 400 match, but the two paths can drift.
 - Stale comment: the comment above `cursorListOutputShape` in `src/tools/helpers.ts` contradicts the current list contract.
 - Generated list envelope: for generated list tools without `limit`/`from` paging, the `{ items: [...] }` branch in `src/tools/generated/runtime.ts` caps on its own path, so a list can look different depending on the envelope form. Paged tools share `pagedListResult` on every path.
 - Wrapper module: `fuzzyFind` and the wrapper tools share one file in `src/tools/wrappers/index.ts`.
@@ -65,7 +63,6 @@ open and why.
 - Mutation tests: the guard, org scope, raw request, HTTP, PII and retry modules have per-file coverage floors, but there are no mutation tests, and the logger has no floor of its own.
 - Real waits: the jitter test and the progress tests wait in real time.
 - Log noise: tests write the real logger's JSON lines to stderr.
-- Start without retry: no test pins that the start POST of an action is sent once on a 429.
 - Equivalent mutants: the origin and base-path invariant in `buildUrl` (`src/client/action1Client.ts`) yields equivalent mutants, so mutation scores there need a manual note.
 - Report column names (unverified): CSV and report masking matches column headers by name; the real Action1 report column names are unverified, and a column whose display name matches no rule stays visible (SECURITY.md says so).
 - CVE plan endpoint cap: the cap on `affected_endpoints` in the CVE plan has no test of its own.

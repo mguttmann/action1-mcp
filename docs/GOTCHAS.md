@@ -154,3 +154,23 @@ A schedule update that resends its actions is checked too, so a schedule
 whose package version has left the repository needs a valid version
 first. Params of `update_ring`, `reboot`, `run_powershell` and
 `run_data_collection` are not checked.
+
+## Create POST answered with 400 although the run was created
+
+`POST /policies/instances/{orgId}` was once (2026-11-16, reported by the
+[psd401 fork](https://github.com/psd401/action1-mcp)) answered with HTTP
+400 and `developer_message` "automation instance with id=<id> not found",
+although Action1 had created and started that run. Treating this 400 as
+"nothing started" invites a duplicate run.
+
+When a run create fails with exactly that 400, the start tools
+(`src/tools/startAction.ts`), `action1_execute_and_wait` and
+`action1_create_automation_instance` read the named run back once with
+`GET /automations/instances/{orgId}/{id}`. If the run exists, the tool
+reports it as started, with a `warning`. If the read-back finds nothing or
+fails, the error names the run and says that it may have started. The POST
+is never sent again. A call cancelled during the read-back reports the
+cancellation. Stop and schedule requests keep Action1's answer, and so
+does `action1_raw_request`: after that 400, check
+`action1_list_recent_automations` before sending the request again. The
+cause on Action1's side is unknown.

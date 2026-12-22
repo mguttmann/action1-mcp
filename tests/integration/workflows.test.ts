@@ -229,6 +229,69 @@ describe("action1_execute_and_wait", () => {
     }
   });
 
+  it("follows the run when Action1 answers the start with 400 'automation instance ... not found' but created it", async () => {
+    process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
+    resetConfigCache();
+    const { calls } = upstream({
+      start: () =>
+        json(
+          {
+            status: 400,
+            developer_message: `automation instance with id=${INSTANCE} not found`,
+          },
+          400,
+        ),
+      statuses: ["Running", "Success"],
+    });
+    const result = await CLIENT.callTool({
+      name: "action1_execute_and_wait",
+      arguments: executeArgs(),
+    });
+    expect(result.isError).toBeFalsy();
+    expect(text(result)).toContain(INSTANCE);
+    expect(text(result)).toContain("HTTP 400");
+    expect(calls.filter((c) => c.method === "POST").length).toBe(1);
+    expect(
+      calls.filter(
+        (c) => c.method === "GET" && c.url.endsWith(`/automations/instances/${ORG}/${INSTANCE}`),
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("says the run may have started when the read-back after that 400 finds nothing", async () => {
+    process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
+    resetConfigCache();
+    const { calls } = upstream({
+      start: () =>
+        json(
+          { status: 400, developer_message: `automation instance with id=${INSTANCE} not found` },
+          400,
+        ),
+      statuses: [json({ message: "not found" }, 404)],
+    });
+    const result = await CLIENT.callTool({
+      name: "action1_execute_and_wait",
+      arguments: executeArgs(),
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/may have started/i);
+    expect(text(result)).toContain(INSTANCE);
+    expect(calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
+  it("says a 408 start may have started: a proxy can send it after forwarding the request", async () => {
+    process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
+    resetConfigCache();
+    const { calls } = upstream({ start: () => json({ message: "timeout" }, 408), statuses: [] });
+    const result = await CLIENT.callTool({
+      name: "action1_execute_and_wait",
+      arguments: executeArgs(),
+    });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/may have started/i);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
   it("keeps the 'may have started' note for a 5xx start error, with the upstream body", async () => {
     process.env.ACTION1_ALLOW_DESTRUCTIVE = "true";
     resetConfigCache();
@@ -250,6 +313,23 @@ describe("action1_execute_and_wait", () => {
 });
 
 describe("action1_wait_for_automation", () => {
+  it("does not sleep past timeout_seconds when the poll interval is longer", async () => {
+    upstream({ statuses: ["Running"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      let done = false;
+      const call = CLIENT.callTool({
+        name: "action1_wait_for_automation",
+        arguments: { instance_id: INSTANCE, timeout_seconds: 5, poll_interval_seconds: 50 },
+      }).finally(() => (done = true));
+      await vi.advanceTimersByTimeAsync(6_000);
+      await vi.waitFor(() => expect(done).toBe(true));
+      expect(text(await call)).toContain("Polling exceeded 5s");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends a progress notification per poll", async () => {
     upstream({ statuses: ["Running", "Running", "Success"] });
     const progress: { progress: number }[] = [];

@@ -22,6 +22,9 @@ import { buildSimplePolicyPayload } from "../payloads/policyInstance.js";
 import { detectPlatform, type Platform } from "../utils/osDetect.js";
 import {
   buildScriptRequest,
+  CREATED_DESPITE_400_WARNING,
+  createdDespite400,
+  mayHaveStartedText,
   policyInstancesPath,
   probeEndpoint,
   resolveScriptPlatform,
@@ -240,6 +243,7 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
         // 429 and connect-level failures are retried), so the action
         // cannot start twice because of a retry.
         let startResponse: { id?: unknown };
+        let startWarning: string | undefined;
         try {
           startResponse = await client.request<{ id?: unknown }>(postPath, {
             method: "POST",
@@ -247,20 +251,32 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
             ...(signal ? { signal } : {}),
           });
         } catch (err) {
-          // A 4xx means Action1 rejected the request: nothing started.
-          // Any other failure (5xx, timeout, connection reset after the
-          // send) may have reached Action1, so the action may be running.
-          const startError =
-            err instanceof Action1ApiError
-              ? err.toToolErrorText()
-              : err instanceof Error
-                ? err.message
-                : String(err);
-          const rejected = err instanceof Action1ApiError && err.status >= 400 && err.status < 500;
-          if (rejected) return errorResult(startError);
-          return errorResult(
-            `${startError}\n\nNote: the action may have started server-side despite this error; check action1_list_recent_automations for the most recent instance to confirm.`,
-          );
+          const readBack = await createdDespite400(client, postPath, err, signal);
+          if (readBack?.kind === "inconclusive") return errorResult(mayHaveStartedText(readBack));
+          if (readBack === undefined) {
+            // Any other 4xx means Action1 rejected the request: nothing
+            // started. A 408 (a proxy can send it after forwarding the
+            // request) and every other failure (5xx, timeout, connection
+            // reset after the send) may have reached Action1, so the
+            // action may be running.
+            const startError =
+              err instanceof Action1ApiError
+                ? err.toToolErrorText()
+                : err instanceof Error
+                  ? err.message
+                  : String(err);
+            const rejected =
+              err instanceof Action1ApiError &&
+              err.status >= 400 &&
+              err.status < 500 &&
+              err.status !== 408;
+            if (rejected) return errorResult(startError);
+            return errorResult(
+              `${startError}\n\nNote: the action may have started server-side despite this error; check action1_list_recent_automations for the most recent instance to confirm.`,
+            );
+          }
+          startResponse = readBack.run;
+          startWarning = CREATED_DESPITE_400_WARNING;
         }
         const instanceId = typeof startResponse?.id === "string" ? startResponse.id : undefined;
         if (!instanceId) {
@@ -300,6 +316,7 @@ export function registerWorkflowTools(server: McpServer, client: Action1Client):
           platform,
           status: finalStatus,
           output,
+          ...(startWarning !== undefined ? { warning: startWarning } : {}),
         };
         return withVersionNotes(jsonResult(result, result, args.response_format), versionNotes);
       }),
@@ -401,7 +418,7 @@ async function waitForInstance(
     if (isTerminalAutomationStatus(last.status)) {
       return last;
     }
-    await sleep(opts.intervalMs, opts.signal);
+    await sleep(Math.min(opts.intervalMs, Math.max(0, deadline - Date.now())), opts.signal);
   }
   throw new Action1TimeoutError(
     `Polling exceeded ${Math.round(opts.timeoutMs / 1000)}s. Aborted to avoid runaway loop. Use action1_get_automation_status to inspect manually. Last status: ${upstreamBodyText(last)}`,

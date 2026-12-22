@@ -12,15 +12,17 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Action1Client } from "../client/action1Client.js";
 import { fetchEndpointInfo } from "../client/endpointInfo.js";
+import { Action1ApiError } from "../client/errors.js";
 import type { AppConfig } from "../config.js";
 import { buildMacOsBashPayload } from "../payloads/macOsBash.js";
 import type { TargetType } from "../payloads/shared.js";
 import { buildWindowsPowerShellPayload } from "../payloads/windowsPowerShell.js";
 import { isEndpointActuallyOnline } from "../utils/lastSeen.js";
 import { detectPlatform } from "../utils/osDetect.js";
+import { currentRequestContext } from "../utils/requestContext.js";
 import { runDestructive, type DestructiveGuardInput } from "./destructiveGuard.js";
 import { errorResult, jsonResult, upstreamBodyText } from "./helpers.js";
-import { checkActionRequest, withVersionNotes } from "./actionParams.js";
+import { checkActionRequest, orgIdFromActionPath, withVersionNotes } from "./actionParams.js";
 
 // ----- Shared input fragments ------------------------------------------
 
@@ -244,15 +246,95 @@ export async function startAction(
         const abort = await spec.beforePost();
         if (abort) return abort;
       }
-      const response = await client.request<unknown>(spec.path, {
-        method: "POST",
-        body: spec.payload,
-        retry: false,
-      });
+      let response: unknown;
+      try {
+        response = await client.request<unknown>(spec.path, {
+          method: "POST",
+          body: spec.payload,
+          retry: false,
+        });
+      } catch (err) {
+        const readBack = await createdDespite400(client, spec.path, err);
+        if (readBack === undefined) throw err;
+        if (readBack.kind === "inconclusive") return errorResult(mayHaveStartedText(readBack));
+        return startedJobResult(readBack.run, args.response_format, {
+          ...spec.extra,
+          warning: CREATED_DESPITE_400_WARNING,
+        });
+      }
       return startedJobResult(response, args.response_format, spec.extra);
     },
   );
   return withVersionNotes(result, versionNotes);
+}
+
+// ----- Run created although the create POST was answered with 400 -------
+
+// Action1 has answered a run create with HTTP 400 "automation instance
+// with id=<id> not found" after it created and started that run. The
+// named run is read back once; the POST is never sent again, because
+// that would start a second run.
+const NOT_FOUND_AFTER_CREATE = /automation instance with id=([A-Za-z0-9_.-]+) not found/;
+
+export const CREATED_DESPITE_400_WARNING =
+  "Action1 answered the create request with HTTP 400 'automation instance ... not found', " +
+  "but the run exists and was started. It was not re-sent.";
+
+export type CreateReadBack =
+  | { kind: "created"; run: Record<string, unknown> }
+  | { kind: "inconclusive"; runId: string; error: Action1ApiError };
+
+/** Error text when the read-back cannot confirm the run either way. */
+export function mayHaveStartedText(
+  readBack: Extract<CreateReadBack, { kind: "inconclusive" }>,
+): string {
+  return (
+    `${readBack.error.toToolErrorText()}\n\n` +
+    `Action1 named automation instance ${readBack.runId} in this HTTP 400, and it may have started. ` +
+    `Check it with action1_get_automation_status or action1_list_recent_automations before sending this request again.`
+  );
+}
+
+/**
+ * The org of a run create path (`/policies/instances/{org}` or
+ * `/automations/instances/{org}`), else undefined. Longer paths such as
+ * `.../instances/{org}/{id}/stop` and schedule creates start no run.
+ */
+function createPathOrgId(path: string): string | undefined {
+  const segments = (path.split(/[?#]/, 1)[0] ?? "").split("/").filter((s) => s !== "");
+  if (segments.length !== 3 || segments[1]!.toLowerCase() !== "instances") return undefined;
+  return orgIdFromActionPath(path);
+}
+
+/**
+ * For a failed create POST: undefined unless the failure is Action1's
+ * 400 "automation instance with id=<id> not found". Then one GET of that
+ * run: "created" when Action1 returns it, "inconclusive" otherwise (a
+ * failed read or a run that is not visible yet does not prove that
+ * nothing started). A cancelled call is re-thrown.
+ */
+export async function createdDespite400(
+  client: Action1Client,
+  path: string,
+  err: unknown,
+  signal: AbortSignal | undefined = currentRequestContext()?.signal,
+): Promise<CreateReadBack | undefined> {
+  if (!(err instanceof Action1ApiError) || err.status !== 400) return undefined;
+  const runId = NOT_FOUND_AFTER_CREATE.exec(err.body)?.[1];
+  const orgId = createPathOrgId(path);
+  if (runId === undefined || orgId === undefined) return undefined;
+  try {
+    const run = await client.request<unknown>(
+      `/automations/instances/${encodeURIComponent(orgId)}/${encodeURIComponent(runId)}`,
+      signal ? { signal } : {},
+    );
+    if (extractInstanceId(run) === runId) {
+      return { kind: "created", run: run as Record<string, unknown> };
+    }
+  } catch (readErr) {
+    if (signal?.aborted) throw readErr;
+  }
+  return { kind: "inconclusive", runId, error: err };
 }
 
 /**

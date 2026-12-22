@@ -5,8 +5,14 @@ import { assertSafeApiPath, type Action1Client } from "../../client/action1Clien
 import { runDestructive } from "../destructiveGuard.js";
 import { checkActionRequest, withVersionNotes } from "../actionParams.js";
 import {
+  CREATED_DESPITE_400_WARNING,
+  createdDespite400,
+  mayHaveStartedText,
+} from "../startAction.js";
+import {
   cappedListResult,
   compactionNote,
+  errorResult,
   jsonResult,
   pagedListResult,
   runTool,
@@ -111,12 +117,24 @@ export async function runGenerated(opts: RunGeneratedOptions): Promise<CallToolR
         );
         return pagedListResult(result, opts.responseFormat, opts.verbose === true);
       }
-      const data = await opts.client.request<unknown>(opts.path, {
-        method: opts.method,
-        ...(opts.queryParams ? { query: stripUndefined(opts.queryParams) } : {}),
-        ...(opts.body !== undefined ? { body: opts.body } : {}),
-        ...(opts.signal ? { signal: opts.signal } : {}),
-      });
+      let data: unknown;
+      try {
+        data = await opts.client.request<unknown>(opts.path, {
+          method: opts.method,
+          ...(opts.queryParams ? { query: stripUndefined(opts.queryParams) } : {}),
+          ...(opts.body !== undefined ? { body: opts.body } : {}),
+          ...(opts.signal ? { signal: opts.signal } : {}),
+        });
+      } catch (err) {
+        // A run create answered with 400 may still have started the run.
+        const readBack =
+          opts.method === "POST"
+            ? await createdDespite400(opts.client, opts.path, err, opts.signal)
+            : undefined;
+        if (readBack === undefined) throw err;
+        if (readBack.kind === "inconclusive") return errorResult(mayHaveStartedText(readBack));
+        data = { ...readBack.run, warning: CREATED_DESPITE_400_WARNING };
+      }
       // Apply a defensive cap to single-call responses that look
       // list-shaped (Action1 uses {items: [...]} envelopes and bare
       // arrays interchangeably). The agent can switch to cursor mode
