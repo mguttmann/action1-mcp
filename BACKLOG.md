@@ -64,6 +64,7 @@ open and why.
 - Version note on failed starts: `action1_execute_and_wait` leaves out the `version_check` note when the start or the wait fails.
 - Keychain values with non-ASCII characters: `security -w` prints them as hex, so such a value (at most a self-chosen `MCP_HTTP_TOKEN`) is read wrongly.
 - `scripts/live-shape-check.mjs` does not read the Keychain; export the variables for it.
+- Run id in Action1's 400 answer: the match runs on the raw body, so a JSON-escaped id (`\u00fc`, `\/`) is not recognised, and a very long id is not shortened in the error text. Whether Action1 escapes ids is unverified.
 
 ## Tests
 
@@ -80,6 +81,7 @@ open and why.
 
 ## CI, release and supply chain
 
+- `docs/maintainers/repo-settings.md` section 5 still describes the first npm workflow publish as pending; it happened with 0.6.2.
 - Windows CI (built, not yet run): the `cross-os` job builds the bundle with Git Bash and starts it on `windows-latest`; it has only run on macOS so far. The first CI run on GitHub shows whether a path or tool trips on Windows.
 - Spec fetch: `scripts/fetch-spec.mjs` evaluates the literal extracted from Action1's Swagger UI with `node:vm`, which is no sandbox.
 - Release signing and concurrency: the `.mcpb` is not signed with `mcpb sign`, and `release.yml` has no concurrency group.
