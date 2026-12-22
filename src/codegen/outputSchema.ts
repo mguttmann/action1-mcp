@@ -224,7 +224,7 @@ function itemProperties(spec: SpecLike, item: SchemaObject): Record<string, Json
     : [item];
   const out: Record<string, JsonSchema> = {};
   for (const part of parts) {
-    Object.assign(out, responseProperties(spec, part as JsonSchema) ?? {});
+    Object.assign(out, responseProperties(spec, part) ?? {});
   }
   return Object.keys(out).length > 0 ? out : null;
 }

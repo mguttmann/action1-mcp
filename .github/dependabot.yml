@@ -24,6 +24,13 @@ updates:
       # (engines >=22.12, docs/adr/0001-mcp-sdk-version.md).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # Held back on purpose, see BACKLOG.md (majors held back).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "express"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/express"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

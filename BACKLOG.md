@@ -78,7 +78,6 @@ open and why.
 - Release signing and concurrency: the `.mcpb` is not signed with `mcpb sign`, and `release.yml` has no concurrency group.
 - Release notes: GitHub releases use `--generate-notes` instead of the CHANGELOG section, and nothing checks that the section exists for the tag.
 - Build scripts: `scripts/*.mjs` are linted but not type-checked or formatted, and there is no shellcheck.
-- Dependabot: the majors held back on purpose (typescript, express, `@types/express`) are not ignored, and vitest and `@vitest/coverage-v8` are not grouped.
 - Install scripts: there is no `allowScripts` policy for `esbuild` and `fsevents`.
 - MCP Registry workflow (built, not yet run; it can only run once it is on `main`): the lookup that skips an already listed version does not pass `include_deleted`, so a version set to `deleted` with `mcp-publisher status` makes a re-run fail at publish instead of skipping; a hand-started run takes the static fields of `server.json` from whatever branch it is started on, not necessarily `main`; the test does not compare the committed `fileSha256` with the release (the workflow overwrites it).
 - npx examples (review minor): the `claude mcp add ... -e ACTION1_CLIENT_SECRET=...` examples in README, INSTALLATION and FAQ put the secret on the command line, so it lands in the shell history. INSTALLATION names the Keychain option for macOS; a hint for Linux and Windows is missing.
@@ -87,9 +86,9 @@ open and why.
 - Tools outside the lockfile: the pinned Inspector (`npx`) and the gitleaks version in `ci.yml` are not tracked by Dependabot.
 - Bundle metadata: the MCPB manifest's `compatibility` block declares only the Node range (no `platforms`, no `claude_desktop`), and the bundled README is the developer build guide.
 - Bundle wizard: the MCPB wizard does not offer `ACTION1_ALLOWED_ORG_IDS`, `ACTION1_TOOLSETS` or `ACTION1_REDACT_PII`.
-- Build-tool advisories: `@anthropic-ai/mcpb` brings dev-only advisories (node-forge, tmp, zod 3) without a fix; there is no `tmp` override, exception register or full-tree audit. The tool is not deployed (`npm prune --omit=dev`).
+- Build-tool advisories: `@anthropic-ai/mcpb` needs zod 3, which has a denial-of-service advisory without a fix in that major; it is a dev-only build tool that reads this repository's own manifest and is not deployed (`npm prune --omit=dev`). The `overrides` entry in `package.json` lifts the vulnerable `tmp` that its `external-editor` pulls in, because no release in the range that package asks for is fixed; drop it when `mcpb` updates its prompts. There is no exception register or full-tree audit in CI.
 - npm package tree: there is no shrinkwrap, so an npm install resolves the runtime tree anew within the declared ranges, while the bundle ships the locked tree its SBOM describes.
-- Majors held back (decision): typescript stays on 6.0 because typescript-eslint supports typescript below 6.1 only.
+- Majors held back (decision): typescript stays on 6.0 because typescript-eslint supports typescript below 6.1 only; express stays on 4 because the major changes the HTTP transport and express 4 has no open advisory. Dependabot ignores both majors.
 - Vendored spec text: `src/codegen/spec/openapi.json` contains en dashes from Action1's own descriptions; it stays byte for byte as fetched, and the dash check in `tests/unit/docsConsistency.test.ts` skips it.
 - Example environment: the comments in `.env.example` are written by hand; its key set is held by a test, its texts are not.
 
