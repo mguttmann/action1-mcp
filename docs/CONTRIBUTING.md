@@ -33,6 +33,7 @@ src/
     destructiveGuard.ts      # env switches + confirm + dry_run, audit events
     orgScope.ts              # ACTION1_ALLOWED_ORG_IDS checks for bodies and raw paths
     raw.ts                   # action1_raw_request
+    actionParams.ts          # check of action params before the guard (deploy versions, scripts)
     startAction.ts           # shared start path: OS routing, guard + POST, instance id
     helpers.ts               # jsonResult, runTool, orgIdShape, listOutputShape
     wrappers/                # high-level workflow wrappers

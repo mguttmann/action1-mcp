@@ -1,6 +1,6 @@
 # Backlog: open items
 
-Items that are known and deliberately not fixed in 0.6.0: minor defects,
+Items that are known and deliberately not fixed: minor defects,
 hardening without a reproduced failure, test gaps, deliberate decisions,
 and steps only the repository owner can take. The next change that
 touches an area reads its items first and takes the matching ones

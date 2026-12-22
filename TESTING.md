@@ -67,6 +67,9 @@ Some files and what they lock down:
 | `tests/unit/macOsBash.payload.test.ts` | All ten Mac-specific `run_script` fields are present and typed correctly. |
 | `tests/unit/windowsPowerShell.payload.test.ts` | `success_exit_codes` is never empty; defaults are correct. |
 | `tests/unit/policyInstance.payload.test.ts` | Template envelope (`endpoints`, `actions`, params passthrough). |
+| `tests/unit/actionParams.test.ts`, `tests/integration/actionParams.test.ts` | Action params check before the guard: deploy versions against the repository, version IDs, failed reads that only add a note, cancellation, org allowlist before the read, spec examples and our own payloads pass. |
+| `tests/unit/createdDespite400.test.ts` | Read-back of a run Action1 created despite a 400; the POST is sent once (also in `execution`, `workflows` and `actionParams` tests). |
+| `tests/unit/keychain.test.ts`, `tests/unit/keychainStore.test.ts` | `ACTION1_KEYCHAIN` lookup, one read per process, errors without values, the store script; temp keychain and stub binaries only. |
 | `tests/unit/filterOutput.test.ts` | Status-marker filter, edge cases. |
 | `tests/unit/lastSeen.test.ts` | Stale-`last_seen` detection, including Action1's non-ISO format. |
 | `tests/unit/osDetect.test.ts` | Platform classification across vendor strings, including Action1's uppercase `OS`. |

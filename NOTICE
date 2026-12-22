@@ -24,6 +24,15 @@ src/codegen/spec/SOURCE.md.
 Tool names, titles, descriptions and parameter descriptions in
 src/tools/generated/index.ts are derived from that specification.
 
+Portions from the psd401/action1-mcp fork
+-----------------------------------------
+The action params check (src/tools/actionParams.ts), the read-back of a
+run created despite an HTTP 400 (src/tools/startAction.ts), the macOS
+Keychain source (src/keychain.ts, scripts/keychain-store.sh), their
+tests and the note on version-manager node paths are adapted from
+https://github.com/psd401/action1-mcp (Peninsula School District),
+a fork of this project, used under the MIT License.
+
 Trademarks
 ----------
 "Action1" is a trademark or registered trademark of Action1

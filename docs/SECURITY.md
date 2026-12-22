@@ -11,8 +11,8 @@ This is an unofficial project, not affiliated with Action1.
 
 | Version | Security fixes |
 |---|---|
-| 0.6.x | yes |
-| < 0.6 | no, please upgrade |
+| 0.7.x | yes |
+| < 0.7 | no, please upgrade |
 
 Only the latest minor release receives fixes.
 

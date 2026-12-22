@@ -8,6 +8,74 @@ first in each release.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+Stricter checks before an action is started, a fix for runs that were
+reported as failed although they started, and an optional macOS Keychain
+source for the credentials. No tool, parameter or setting is renamed or
+removed. Several changes come from the
+[psd401/action1-mcp](https://github.com/psd401/action1-mcp) fork
+(Peninsula School District, MIT); they are marked with (psd401). Thanks to
+its authors.
+
+### Changed (stricter validation, can refuse calls that passed before)
+
+- **Action params are checked before the guard** (psd401), in a dry run
+  and in an execution, on the template tools, `action1_execute_and_wait`
+  in template mode, the generated automation instance and schedule tools
+  and, new, `action1_raw_request` with POST, PUT or PATCH on those paths:
+  - `deploy_package`: `packages`, `display_summary` and `reboot_options`
+    are required, as in the spec. Each version is compared with the
+    software repository; a version ID, an unknown version and an unknown
+    package are refused. **A dry run therefore makes one read per
+    package** (`view_software_repository`).
+  - `uninstall_program`: `packages`, `display_summary` and
+    `reboot_options` are required.
+  - `run_script`: `run_script_params` must be a list and a script ID or
+    text must be present.
+  - `deploy_update`: only a version ID is refused, as in 0.6.3; `Latest`
+    and normal versions pass without a read.
+- **A repository that cannot be read does not block a deploy** (for
+  example a credential without `view_software_repository`). The preview
+  and the result carry a `version_check` note that the version could not
+  be verified. A value with the shape of a version ID is still refused.
+
+### Added
+
+- **`ACTION1_KEYCHAIN` (macOS, off by default)** (psd401): reads the
+  connection settings and `MCP_HTTP_TOKEN` from the login Keychain when
+  the environment leaves them unset, once at startup.
+  `scripts/keychain-store.sh` stores them from hidden prompts. `.env`, the
+  host's `env` block and the MCPB wizard work as before.
+- README and FAQ name Action1's official, read-only MCP server
+  ([Action1Corp/Action1-MCP](https://github.com/Action1Corp/Action1-MCP))
+  and what this community project adds.
+- Note on version-manager node paths in `claude mcp add` (psd401).
+
+### Fixed
+
+- **A run Action1 created is no longer reported as failed** (psd401).
+  Action1 can answer a run create with HTTP 400 "automation instance with
+  id=<id> not found" after starting that run. The start tools,
+  `action1_execute_and_wait` and `action1_create_automation_instance` read
+  the named run back once and report it as started with a `warning`, or
+  say that it may have started. The request is never sent again.
+- **The hint for a version ID names the real version.** 0.6.3 suggested
+  the ID without its timestamp, which can be wrong (ID
+  `7.39.21108_1787098706695` belongs to version `7.39.21108.0`). The
+  version now comes from the repository; when it cannot be read, the text
+  only says where to look.
+- `action1_execute_and_wait` says that the action may have started after a
+  408, which a proxy can send after forwarding the request.
+- Polling no longer runs past `timeout_seconds` by up to one interval.
+
+### Dependencies
+
+- hono, `@hono/node-server`, vite, cross-spawn, node-forge, minimatch and
+  the development tools are updated; `npm audit --omit=dev` reports no
+  advisories. An `overrides` entry lifts `tmp`, which only the bundle
+  build tool uses. `actions/setup-node` is 7.2.0.
+
 ## [0.6.3] - 2026-12-15
 
 Bug fix release for software deployment. No change to tool names, input
